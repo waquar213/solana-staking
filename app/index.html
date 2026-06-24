@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SolStake — Solana Staking dApp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div></div>
+
+<header class="nav">
+  <div class="brand"><i class="ti ti-stack-2"></i> Sol<span>Stake</span></div>
+  <div class="nav-right">
+    <span class="net"><span class="dot"></span> Devnet</span>
+    <button class="btn btn-primary" id="connectBtn"><i class="ti ti-wallet"></i> Connect Wallet</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Stake <span class="grad">SOL</span>, earn rewards</h1>
+    <p>Non-custodial staking on Solana — stake, track rewards in real time, and unstake anytime.</p>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><span class="label">APY</span><span class="val" id="apy">14.2%</span></div>
+    <div class="stat"><span class="label">Total Value Locked</span><span class="val">$4.2M</span></div>
+    <div class="stat"><span class="label">Stakers</span><span class="val">1,830</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="stake">Stake</button>
+      <button class="tab" data-tab="unstake">Unstake</button>
+    </div>
+
+    <div class="field">
+      <div class="field-top"><span>Amount</span><span class="muted">Balance: <b id="bal">250.0</b> SOL</span></div>
+      <div class="input-row">
+        <input type="number" id="amount" value="100" min="0" />
+        <span class="token"><i class="ti ti-currency-solana"></i> SOL</span>
+        <button class="max" id="maxBtn">MAX</button>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-block" id="actionBtn">Stake SOL</button>
+
+    <div class="position">
+      <div class="pos-row"><span>Your staked</span><b>1,000.0 SOL</b></div>
+      <div class="pos-row"><span>Pending rewards</span><b class="rewards">12.45 SOL</b></div>
+      <button class="btn btn-ghost btn-block" id="claimBtn"><i class="ti ti-gift"></i> Claim rewards</button>
+    </div>
+  </section>
+</main>
+
+<footer>Built on Solana · Anchor program + React-ready dApp · <span id="year"></span></footer>
+
+<script src="app.js"></script>
+</body>
+</html>
