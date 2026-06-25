@@ -30,21 +30,40 @@ function renderPosition() {
 function onConnected(pk) { wallet = new PublicKey(pk.toString()); connectBtn.innerHTML = `<i class="ti ti-circle-check"></i> ${short(wallet.toString())}`; refreshBalance(); }
 function onDisconnected() { wallet = null; connectBtn.innerHTML = `<i class="ti ti-wallet"></i> Connect Wallet`; $("bal").textContent = "—"; }
 
+let connecting = false;
 connectBtn.addEventListener("click", async () => {
+  if (connecting) return;                       // guard against double / racing connects
   const provider = getProvider();
-  if (!provider) { alert("Phantom wallet not found. Install it from phantom.app, then reload."); window.open("https://phantom.app/download", "_blank"); return; }
+  if (!provider) {
+    const inFrame = window.self !== window.top;
+    alert(inFrame
+      ? "Open http://localhost:8081 in a real browser tab — wallet extensions can't run inside an embedded preview pane."
+      : "Phantom not found. Install it from phantom.app, then reload this page.");
+    if (!inFrame) window.open("https://phantom.app/download", "_blank");
+    return;
+  }
   if (wallet) { try { await provider.disconnect(); } catch (_) {} onDisconnected(); return; }
-  try { connectBtn.innerHTML = "Connecting…"; const res = await provider.connect(); onConnected(res.publicKey); }
-  catch (e) { onDisconnected(); alert("Connection cancelled or failed: " + (e?.message || e)); }
+  connecting = true;
+  connectBtn.innerHTML = "Connecting…";
+  try {
+    const res = await provider.connect();
+    onConnected(res.publicKey);
+  } catch (e) {
+    onDisconnected();
+    if (e && e.code !== 4001) {                  // 4001 = user dismissed the popup; no alert needed
+      alert("Couldn't connect (" + (e.message || "unknown") + ").\n\nChecklist: unlock Phantom, keep only ONE Solana wallet enabled, and open localhost:8081 in a real browser tab (not the preview pane).");
+    }
+  } finally {
+    connecting = false;
+  }
 });
 
-(async () => {
-  const provider = getProvider(); if (!provider) return;
-  provider.on?.("connect", (pk) => pk && onConnected(pk));
-  provider.on?.("disconnect", onDisconnected);
-  provider.on?.("accountChanged", (pk) => (pk ? onConnected(pk) : onDisconnected()));
-  try { const res = await provider.connect({ onlyIfTrusted: true }); onConnected(res.publicKey); } catch (_) {}
-})();
+// react to wallet events — no auto-connect on load (that was racing the click)
+const _provider = getProvider();
+if (_provider) {
+  _provider.on?.("disconnect", onDisconnected);
+  _provider.on?.("accountChanged", (pk) => (pk ? onConnected(pk) : onDisconnected()));
+}
 
 // tabs
 const tabs = document.querySelectorAll(".tab");
