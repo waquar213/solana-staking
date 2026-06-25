@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
-declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
+declare_id!("DYUydX6wKUEVMN4EAaNatCPk9dvrAiEx2Cu8fcEtmZNy");
 
 /// reward_rate is scaled by 1e9: rewards = staked * reward_rate * seconds / 1e9
 const RATE_PRECISION: u128 = 1_000_000_000;
