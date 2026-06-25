@@ -1,6 +1,6 @@
-// SolStake dApp — real devnet wallet connect.
-// Connects Phantom, reads the live devnet SOL balance, handles errors + disconnect.
-// Staking actions go live once the Anchor program is deployed to devnet.
+// SolStake dApp — real devnet wallet connect + interactive staking preview.
+// Wallet connect & balance are LIVE on devnet. Stake/unstake/claim run as a
+// front-end demo until the Anchor program is deployed (then they become real CPIs).
 import { Connection, PublicKey, clusterApiUrl, LAMPORTS_PER_SOL } from "https://esm.sh/@solana/web3.js@1.95.3";
 
 const $ = (id) => document.getElementById(id);
@@ -8,71 +8,45 @@ const connection = new Connection(clusterApiUrl("devnet"), "confirmed");
 let wallet = null;
 let mode = "stake";
 
+// demo staking state
+let staked = 0;
+let rewards = 0;
+const APY = 0.142;
+
 const connectBtn = $("connectBtn");
-const getProvider = () => {
-  const p = window.phantom?.solana || window.solana;
-  return p && p.isPhantom ? p : null;
-};
+const getProvider = () => { const p = window.phantom?.solana || window.solana; return p && p.isPhantom ? p : null; };
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
+const fmt = (n, d = 2) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
 
 async function refreshBalance() {
   if (!wallet) { $("bal").textContent = "—"; return; }
-  try {
-    const lamports = await connection.getBalance(wallet);
-    $("bal").textContent = (lamports / LAMPORTS_PER_SOL).toFixed(3);
-  } catch (_) {
-    $("bal").textContent = "—";
-  }
+  try { const l = await connection.getBalance(wallet); $("bal").textContent = (l / LAMPORTS_PER_SOL).toFixed(3); }
+  catch (_) { $("bal").textContent = "—"; }
 }
-
-function onConnected(pk) {
-  wallet = new PublicKey(pk.toString());
-  connectBtn.innerHTML = `<i class="ti ti-circle-check"></i> ${short(wallet.toString())}`;
-  refreshBalance();
+function renderPosition() {
+  $("stakedAmt").textContent = fmt(staked, 2);
+  $("rewardsAmt").textContent = fmt(rewards, 4);
 }
-
-function onDisconnected() {
-  wallet = null;
-  connectBtn.innerHTML = `<i class="ti ti-wallet"></i> Connect Wallet`;
-  $("bal").textContent = "—";
-}
+function onConnected(pk) { wallet = new PublicKey(pk.toString()); connectBtn.innerHTML = `<i class="ti ti-circle-check"></i> ${short(wallet.toString())}`; refreshBalance(); }
+function onDisconnected() { wallet = null; connectBtn.innerHTML = `<i class="ti ti-wallet"></i> Connect Wallet`; $("bal").textContent = "—"; }
 
 connectBtn.addEventListener("click", async () => {
   const provider = getProvider();
-  if (!provider) {
-    alert("Phantom wallet not found. Install it from phantom.app, then reload this page.");
-    window.open("https://phantom.app/download", "_blank");
-    return;
-  }
-  if (wallet) { // already connected -> disconnect
-    try { await provider.disconnect(); } catch (_) {}
-    onDisconnected();
-    return;
-  }
-  try {
-    connectBtn.innerHTML = "Connecting…";
-    const res = await provider.connect();
-    onConnected(res.publicKey);
-  } catch (e) {
-    onDisconnected();
-    alert("Connection cancelled or failed: " + (e?.message || e));
-  }
+  if (!provider) { alert("Phantom wallet not found. Install it from phantom.app, then reload."); window.open("https://phantom.app/download", "_blank"); return; }
+  if (wallet) { try { await provider.disconnect(); } catch (_) {} onDisconnected(); return; }
+  try { connectBtn.innerHTML = "Connecting…"; const res = await provider.connect(); onConnected(res.publicKey); }
+  catch (e) { onDisconnected(); alert("Connection cancelled or failed: " + (e?.message || e)); }
 });
 
-// auto-reconnect if already trusted, and react to wallet events
 (async () => {
-  const provider = getProvider();
-  if (!provider) return;
+  const provider = getProvider(); if (!provider) return;
   provider.on?.("connect", (pk) => pk && onConnected(pk));
   provider.on?.("disconnect", onDisconnected);
   provider.on?.("accountChanged", (pk) => (pk ? onConnected(pk) : onDisconnected()));
-  try {
-    const res = await provider.connect({ onlyIfTrusted: true });
-    onConnected(res.publicKey);
-  } catch (_) { /* not previously connected — fine */ }
+  try { const res = await provider.connect({ onlyIfTrusted: true }); onConnected(res.publicKey); } catch (_) {}
 })();
 
-// --- UI interactions ---
+// tabs
 const tabs = document.querySelectorAll(".tab");
 tabs.forEach((t) => t.addEventListener("click", () => {
   tabs.forEach((x) => x.classList.remove("active"));
@@ -82,17 +56,35 @@ tabs.forEach((t) => t.addEventListener("click", () => {
 }));
 
 $("maxBtn").addEventListener("click", () => {
-  $("amount").value = parseFloat(($("bal").textContent || "").replace(/,/g, "")) || 0;
+  $("amount").value = mode === "stake" ? (parseFloat(($("bal").textContent || "").replace(/,/g, "")) || 0) : staked;
 });
+
+function flash(btn, html) { const o = btn.innerHTML; btn.disabled = true; btn.innerHTML = html; setTimeout(() => { btn.innerHTML = o; btn.disabled = false; }, 1600); }
 
 $("actionBtn").addEventListener("click", () => {
   if (!wallet) { alert("Connect your wallet first."); return; }
-  alert(`${mode === "stake" ? "Stake" : "Unstake"} goes live once the staking program is deployed to devnet. Your wallet is connected ✓`);
+  const amt = parseFloat($("amount").value) || 0;
+  if (amt <= 0) { alert("Enter an amount greater than 0."); return; }
+  if (mode === "stake") {
+    staked += amt;
+    flash($("actionBtn"), `<i class="ti ti-circle-check"></i> Staked ${fmt(amt, 2)} SOL`);
+  } else {
+    if (amt > staked) { alert("You can't unstake more than you've staked."); return; }
+    staked -= amt;
+    flash($("actionBtn"), `<i class="ti ti-circle-check"></i> Unstaked ${fmt(amt, 2)} SOL`);
+  }
+  renderPosition();
 });
 
 $("claimBtn").addEventListener("click", () => {
   if (!wallet) { alert("Connect your wallet first."); return; }
-  alert("Claim goes live once the program is deployed to devnet.");
+  if (rewards <= 0) { alert("No rewards to claim yet — stake some SOL first."); return; }
+  flash($("claimBtn"), `<i class="ti ti-circle-check"></i> Claimed ${fmt(rewards, 4)} SOL`);
+  rewards = 0; renderPosition();
 });
 
+// live reward accrual (visual demo)
+setInterval(() => { if (staked > 0) { rewards += (staked * APY) / (365 * 24 * 60 * 60); renderPosition(); } }, 1000);
+
+renderPosition();
 $("year").textContent = new Date().getFullYear();
