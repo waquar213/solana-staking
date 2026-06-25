@@ -1,32 +1,41 @@
-# Deploying the staking program to Devnet
+# Deployment record — Devnet
 
-Run these in your **own terminal** (Terminal.app) — it needs normal internet to
-download the Rust crates. You already have the toolchain (Rust, Solana CLI 1.18,
-Anchor 0.30.1).
+The staking program is **deployed and live on Solana devnet**, the pool is
+initialized, and the front-end calls it for real.
+
+| | Value |
+| --- | --- |
+| Program Id | `DYUydX6wKUEVMN4EAaNatCPk9dvrAiEx2Cu8fcEtmZNy` |
+| Upgrade authority | `deTYqQNWAQKbwD7hdTZuz8WYFREDQ3qyuxfh5n3jamD` |
+| Pool (PDA, seeds `["pool", wSOL]`) | `J26vbMPL85hM3scZQFMtu9u1bhrRGSJ9kb6oYkSa26UJ` |
+| Reward vault (PDA, seeds `["vault", pool]`) | `BiB8rJbYxHJmSr3ccyHMswR8ByqeoV9RfK26jioipbVc` |
+| Stake mint | wSOL `So11111111111111111111111111111111111111112` |
+
+Explorer: https://explorer.solana.com/address/DYUydX6wKUEVMN4EAaNatCPk9dvrAiEx2Cu8fcEtmZNy?cluster=devnet
+
+## Reproduce from scratch
 
 ```bash
-cd solana-staking
-
-# 1) Point the CLI at devnet
+# 0) toolchain on PATH
+export PATH="$HOME/.cargo/bin:$PATH"
 solana config set --url https://api.devnet.solana.com
+solana airdrop 2                      # repeat / use faucet.solana.com if rate-limited
 
-# 2) Wallet + devnet SOL (skip keygen if you already have ~/.config/solana/id.json)
-solana-keygen new
-solana airdrop 2          # re-run if the faucet rate-limits, or use https://faucet.solana.com
+# 1) program ID + build  (see README "Toolchain notes" for the pins)
+anchor keys sync
+anchor build --no-idl
+solana program deploy target/deploy/staking.so \
+  --program-id target/deploy/staking-keypair.json --url devnet
 
-# 3) Sync the program ID, build, deploy
-anchor keys sync          # writes your program keypair into declare_id! + Anchor.toml
-anchor build
-anchor deploy --provider.cluster devnet
+# 2) initialize the pool + fund the reward vault, then (re)generate the IDL
+cd scripts && npm install
+node setup.mjs
+node gen_idl.mjs
 ```
 
-`anchor deploy` prints your **Program Id** — copy it.
-The interface file (IDL) is generated at **`target/idl/staking.json`**.
-
-## After it deploys
-Send me the **Program Id** and the contents of **`target/idl/staking.json`**, and
-I'll wire the front-end (`app/`) to call the live program for real **stake /
-unstake / claim** on devnet — turning this into a fully working, verifiable dApp.
-
-> Note: the program was authored carefully but `anchor build` may surface a few
-> Anchor/borrow nits on first compile. Paste any errors and I'll fix them fast.
+## Run the dApp
+```bash
+cd app && python3 -m http.server 8081   # open http://localhost:8081 in a real browser tab
+```
+Connect Phantom (Devnet), then Stake / Unstake / Claim — each is an on-chain
+transaction with a "view on Explorer" link.

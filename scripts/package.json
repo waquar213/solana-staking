@@ -1,0 +1,10 @@
+{
+  "name": "solstake-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Devnet setup scripts for the SolStake program",
+  "dependencies": {
+    "@solana/spl-token": "^0.4.9",
+    "@solana/web3.js": "^1.95.3"
+  }
+}
